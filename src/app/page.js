@@ -1,65 +1,141 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useEffect } from "react";
+import Header from "../components/layout/Header";
+import Footer from "../components/layout/Footer";
+import FeaturedPost from "../components/blog/FeaturedPost";
+import PostGrid from "../components/blog/PostGrid";
+import TrendingPosts from "../components/blog/TrendingPosts";
+import CategoryChips from "../components/blog/CategoryChips";
+import LoadingSpinner from "../components/common/LoadingSpinner";
+import { postsAPI, categoriesAPI } from "../lib/api";
+import toast from "react-hot-toast";
+
+export default function HomePage() {
+  const [featuredPost, setFeaturedPost] = useState(null);
+  const [posts, setPosts] = useState([]);
+  const [trending, setTrending] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [featuredRes, postsRes, trendingRes, categoriesRes] =
+        await Promise.all([
+          postsAPI.getFeatured(1),
+          postsAPI.getAll({ page: 1, limit: 9 }),
+          postsAPI.getTrending({ limit: 5 }),
+          categoriesAPI.getAll(),
+        ]);
+
+      if (featuredRes.data?.length > 0) {
+        setFeaturedPost(featuredRes.data[0]);
+      }
+
+      setPosts(postsRes.data || []);
+      setTrending(trendingRes.data || []);
+      setCategories(categoriesRes.data || []);
+      setHasMore(postsRes.pagination?.page < postsRes.pagination?.pages);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast.error("Failed to load content");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadMore = async () => {
+    try {
+      const nextPage = page + 1;
+      const postsRes = await postsAPI.getAll({ page: nextPage, limit: 9 });
+
+      setPosts((prev) => [...prev, ...(postsRes.data || [])]);
+      setPage(nextPage);
+      setHasMore(postsRes.pagination?.page < postsRes.pagination?.pages);
+    } catch (error) {
+      console.error("Error loading more posts:", error);
+      toast.error("Failed to load more posts");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+    <div className="min-h-screen flex flex-col">
+      <Header />
+
+      <main className="flex-grow">
+        {/* Hero Section with Featured Post */}
+        {featuredPost && (
+          <section className="bg-gradient-to-br from-blue-50 to-indigo-100 py-12">
+            <div className="container mx-auto px-4">
+              <FeaturedPost post={featuredPost} />
+            </div>
+          </section>
+        )}
+
+        {/* Categories */}
+        <section className="py-8 bg-white border-b">
+          <div className="container mx-auto px-4">
+            <CategoryChips categories={categories} />
+          </div>
+        </section>
+
+        <div className="container mx-auto px-4 py-12">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Main Content */}
+            <div className="lg:col-span-2">
+              <h2 className="text-3xl font-bold mb-8">Latest Posts</h2>
+              <PostGrid posts={posts} />
+
+              {hasMore && (
+                <div className="text-center mt-8">
+                  <button
+                    onClick={loadMore}
+                    className="btn btn-outline px-8 py-3"
+                  >
+                    Load More Posts
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Sidebar */}
+            <aside className="lg:col-span-1">
+              <div className="sticky top-8">
+                <TrendingPosts posts={trending} />
+
+                {/* About Section */}
+                <div className="card mt-8">
+                  <h3 className="text-xl font-bold mb-4">About This Blog</h3>
+                  <p className="text-gray-600 mb-4">
+                    Welcome to our blog platform where we share insights,
+                    stories, and knowledge about technology, development, and
+                    innovation.
+                  </p>
+                  <a href="/about" className="text-primary hover:underline">
+                    Learn more →
+                  </a>
+                </div>
+              </div>
+            </aside>
+          </div>
         </div>
       </main>
+
+      <Footer />
     </div>
   );
 }
